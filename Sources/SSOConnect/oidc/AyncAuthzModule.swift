@@ -11,7 +11,7 @@ import Foundation
 /**
 The protocol that authorization modules must adhere to.
 */
-public protocol AyncAuthzModule {
+protocol AyncAuthzModule {
 
     /**
     Gateway to request authorization access.
@@ -39,7 +39,7 @@ public protocol AyncAuthzModule {
     
     :param: completionHandler A block object to be executed when the request operation finishes.
     */
-    func revokeAccess() async throws
+    func revokeToken(token: String, type_hint: String) async throws
             
     /**
     Returns a boolean indicating whether authorization has been granted.

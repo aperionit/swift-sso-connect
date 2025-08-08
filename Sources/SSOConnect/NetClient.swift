@@ -8,15 +8,14 @@
 import Foundation
 
 final class NetClient: Sendable {
-    
     // MARK: - Singleton Instance
     static let shared = NetClient()
-    private init() {} // prevent external instantiation
+    
+    private init() { } // prevent external instantiation
 
-    // MARK: - Token Request
+    // MARK: - HTTP Methods func
     func performPostRequest<T: Decodable>(to url: URL, with parameters: [String: String] = [:], headers: [String: String] = [:],
-                                          responseType: T.Type = EmptyResponse.self
-    ) async throws -> T {
+                                          responseType: T.Type = EmptyResponse.self, log: Logger? = nil) async throws -> T {
         
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
@@ -27,29 +26,35 @@ final class NetClient: Sendable {
             .joined(separator: "&")
 
         request.httpBody = bodyString.data(using: .utf8)
-
-        let (data, response) = try await URLSession.shared.data(for: request)
+        
+        //request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
         
         for (key, value) in headers {
             request.setValue(value, forHTTPHeaderField: key)
         }
+        
+        log?.debug(request: request)
+        let (data, response) = try await URLSession.shared.data(for: request)
+        log?.debug(response: response, data: data, error: nil)
 
         guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
             throw buildError(data: data, response: response, url: url)
         }
 
-        return try JSONDecoder().decode(T.self, from: data)
+        if (!data.isEmpty) {
+            return try JSONDecoder().decode(T.self, from: data)
+        }
+        return EmptyResponse() as! T
     }
     
     
     // New GET method
     func performGetRequest<T: Decodable>(to url: URL, with parameters: [String: String] = [:], headers: [String: String] = [:],
-                                         responseType: T.Type = EmptyResponse.self) async throws -> T? {
-        /*guard var components = URLComponents(string: urlString) else {
-            throw NSError(domain: "NetClient", code: -1, userInfo: [NSLocalizedDescriptionKey: "Invalid URL: \(urlString)"])
-        }*/
+                                         responseType: T.Type = EmptyResponse.self, log: Logger? = nil) async throws -> T {
+        
         guard var components = URLComponents(url: url, resolvingAgainstBaseURL: true) else {
-            throw NSError(domain: "NetClient", code: -1, userInfo: [NSLocalizedDescriptionKey: "Invalid URL: \(url)"])
+            throw OIDCError.malformedURL(reason: url.absoluteString)
         }
 
         if !parameters.isEmpty {
@@ -57,7 +62,7 @@ final class NetClient: Sendable {
         }
 
         guard let url = components.url else {
-            throw NSError(domain: "NetClient", code: -1, userInfo: [NSLocalizedDescriptionKey: "Failed to construct URL with parameters"])
+            throw OIDCError.malformedURL(reason: "failed to construct url \(url.absoluteString) with parameters \(components.queryItems)" )
         }
 
         var request = URLRequest(url: url)
@@ -67,7 +72,9 @@ final class NetClient: Sendable {
             request.setValue(value, forHTTPHeaderField: key)
         }
 
+        log?.debug(request: request)
         let (data, response) = try await URLSession.shared.data(for: request)
+        log?.debug(response: response, data: data, error: nil)
 
         guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
             throw buildError(data: data, response: response, url: url)
@@ -77,11 +84,13 @@ final class NetClient: Sendable {
     }
     
     
-    private func buildError(data: Data, response: URLResponse, url: URL) -> NSError {
+    // MARK: - Utility func
+    
+    private func buildError(data: Data, response: URLResponse, url: URL) -> OIDCError {
         let status = (response as? HTTPURLResponse)?.statusCode ?? -1
         // Try to decode the body as a UTF-8 string (you can also decode JSON here if needed)
         let responseBody = String(data: data, encoding: .utf8) ?? "<Unable to decode response body>"
-        return NSError(domain: "NetClient", code: status, userInfo: [NSLocalizedDescriptionKey: "Server error [status code: \(status) - body: \(responseBody)] - on url \(url.absoluteString)"])
+        return OIDCError.requestToIDProviderFailed(reason: "Server error [status code: \(status) - body: \(responseBody)] - on url \(url.absoluteString)")
     }
 }
 

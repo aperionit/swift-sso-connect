@@ -11,17 +11,12 @@ import UIKit
 /**
 Configuration object to setup an OAuth2 module
 */
-open class Config {
+open class SSOConfig {
     /**
     Applies the baseURL to the configuration.
     */
-    public let baseURL: String
-    
-    /**
-    Applies the baseURL for user info endpoint to the configuration.
-    */
-    public let baseURLUserInfo: String?
-    
+    public let providerWellKnowEndpoint: String?
+   
     /**
     Applies the logout url to signout from openid service.
     */
@@ -35,32 +30,27 @@ open class Config {
     /**
     Applies the "authorization endpoint" to the request token.
     */
-    open var authzEndpoint: String
+    open var authzEndpoint: String?
 
     /**
     Applies the "access token endpoint" to the exchange code for access token.
     */
-    open var accessTokenEndpoint: String
+    open var tokenEndpoint: String?
 
     /**
     Endpoint for request to invalidate both accessToken and refreshToken.
     */
-    public let revokeTokenEndpoint: String?
+    public var revokeTokenEndpoint: String?
 
     /**
-    Endpoint for request a refreshToken.
-    */
-    public let refreshTokenEndpoint: String?
-
+     If true, fetch the user informations after sign-in.
+     */
+    public var fetchUserInfo: Bool = false
+    
     /**
     Endpoint for OpenID Connect to get user information.
     */
-    public let userInfoEndpoint: String?
-
-    /**
-    Boolean to indicate whether OpenID Connect on authorization code grant flow is used.
-    */
-    open var isOpenIDConnect: Bool
+    public var userInfoEndpoint: String?
 
     /**
     Applies the various scopes of the authorization.
@@ -106,7 +96,7 @@ open class Config {
     /**
      Custom params for authentication url
      */
-    open var customParams: String?
+    open var customParams: [String:String]?
     
     /**
      must be true if identity provider implements PKCE protocol (usually for SPA, mobile and frontend application)
@@ -147,23 +137,43 @@ open class Config {
     */
     open var webViewHandler: ((UIViewController) -> ()) = {
         (webView) in
-        //UIApplication.shared.keyWindow?.rootViewController?.present(webView, animated: true, completion: nil) // DEPRECATED
         Task { @MainActor in
-            UIApplication.shared.windows.filter {$0.isKeyWindow}.first?.rootViewController?.present(webView, animated: true, completion: nil)
+            // Con SceneDelegate
+            if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+               let window = windowScene.windows.first {
+                window.rootViewController?.present(webView, animated: true)
+            }
         }
         
     }
 
-    public init(base: String, baseURLUserInfo: String? = nil, authzEndpoint: String, redirectURL: String, accessTokenEndpoint: String, clientId: String, audienceId: String? = nil, refreshTokenEndpoint: String? = nil, revokeTokenEndpoint: String? = nil, isOpenIDConnect: Bool = false, userInfoEndpoint: String? = nil, scopes: [String] = [],  clientSecret: String? = nil, accountId: String? = nil, webView: WebViewType = WebViewType.externalSafari, logoutURL:String? = nil, customParams:String? = nil, prefersEphemeralWebBrowserSession:Bool? = false, enableStateParam: Bool? = false,
-        enablePKCE: Bool? = false) {
-        self.baseURL = base
-        self.baseURLUserInfo = baseURLUserInfo
+    public init(
+            clientId: String,
+            clientSecret: String? = nil,
+            redirectURL: String,
+            scopes: [String] = [],
+            providerWellKnowEndpoint: String? = nil,
+            authzEndpoint: String? = nil,
+            tokenEndpoint: String? = nil,
+            revokeTokenEndpoint: String? = nil,
+            fetchUserInfo: Bool = false,
+            userInfoEndpoint: String? = nil,
+            logoutURL: String? = nil,
+            customParams: [String:String]? = nil,
+            webView: WebViewType = WebViewType.asWebAuthenticationSession,
+            usePrivateSessionIfPossible: Bool? = false,
+            enableStateParam: Bool? = false,
+            enablePKCE: Bool? = false,
+            audienceId: String? = nil,
+            accountId: String? = nil
+    ) {
+            
+        self.providerWellKnowEndpoint = providerWellKnowEndpoint
         self.authzEndpoint = authzEndpoint
         self.redirectURL = redirectURL
-        self.accessTokenEndpoint = accessTokenEndpoint
-        self.refreshTokenEndpoint = refreshTokenEndpoint
+        self.tokenEndpoint = tokenEndpoint
         self.revokeTokenEndpoint = revokeTokenEndpoint
-        self.isOpenIDConnect = isOpenIDConnect
+        self.fetchUserInfo = fetchUserInfo
         self.userInfoEndpoint = userInfoEndpoint
         self.scopes = scopes
         self.clientId = clientId
@@ -173,7 +183,7 @@ open class Config {
         self.webView = webView
         self.logoutURL = logoutURL
         self.customParams = customParams
-        self.prefersEphemeralWebBrowserSession = prefersEphemeralWebBrowserSession ?? false
+        self.prefersEphemeralWebBrowserSession = usePrivateSessionIfPossible ?? false
         self.enableStateParam = enableStateParam ?? self.enableStateParam
         self.enablePKCE = enablePKCE ?? self.enablePKCE
     }

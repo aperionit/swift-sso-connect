@@ -91,7 +91,7 @@ public class KeychainWrap {
 
                 let statusUpdate: OSStatus = SecItemUpdate(keychainQuery, attributesToUpdate)
                 if (statusUpdate != errSecSuccess) {
-                    print("tokens not updated")
+                    //print("tokens not updated")
                     return false
                 }
             } else { // revoked token or newly installed app, clear KC
@@ -101,7 +101,7 @@ public class KeychainWrap {
             keychainQuery[kSecValueData as String] = dataFromString!
             let statusAdd: OSStatus = SecItemAdd(keychainQuery, nil)
             if(statusAdd != errSecSuccess) {
-                print("tokens not saved")
+                //print("tokens not saved")
                 return false
             }
         } else { // error case
@@ -157,10 +157,10 @@ public class KeychainWrap {
         }
 
         if (status == errSecItemNotFound) {
-            print("\(tokenType.rawValue) not found")
+            //print("\(tokenType.rawValue) not found")
             return nil
         } else if (status != errSecSuccess) {
-            print("Error attempting to retrieve \(tokenType.rawValue) with error code \(status) ")
+            //print("Error attempting to retrieve \(tokenType.rawValue) with error code \(status) ")
             return nil
         }
 
